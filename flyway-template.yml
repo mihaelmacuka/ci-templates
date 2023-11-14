@@ -5,6 +5,7 @@ variables:
   FLYWAY_LOCATION: flyway
 
 .test-flyway:
+  image: buildo/alpine-ssh
   script:
     - cd ${FLYWAY_LOCATION} || exit 1
     - files=($(ls | cut -d_ -f 1))
@@ -16,22 +17,24 @@ variables:
       - ${FLYWAY_LOCATION}/**/*
 
 .copy-flyway:
+  image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
-    - test "$HOST" && echo "Host is empty" && exit 1
-    - test "$FLYWAY_DESTINATION" && echo "Flyway destination is empty" && exit 1
-    - test "$FLYWAY_LOCATION" && echo "Flyway location is empty" && exit 1
     - |
       files=$(ls "${FLYWAY_LOCATION}")
       echo "$files"
       while read -r scriptName; do
-        scp ./${FLYWAY_LOCATION}/$scriptName "root@${HOST}:/app/flyway-9.3.0/sql/$scriptName"
+        scp ./${FLYWAY_LOCATION}/$scriptName "root@${HOST}:$FLYWAY_DESTINATION/$scriptName"
       done <<<"$files"
   only:
     changes:
       - ${FLYWAY_LOCATION}/**/*
+    refs:
+      - main
+      - master
 
 .run-flyway:
+  image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
     - ssh "root@${HOST}" "flyway migrate"

@@ -1,0 +1,60 @@
+variables:
+  SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
+  GITLAB_USERNAME: mihael97
+  CONTROLLER_PATH: src/controller
+  MAIN_PATH: "./src/main.go"
+
+
+swagger:
+  stage: swagger
+  image:
+    name: golang:1.18-alpine
+    entrypoint: [ "" ]
+  before_script:
+    - apk update && apk add git
+    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@gitlab.com/personal-application1/${REPO_URL:-${SERVICE_NAME}-app}.git" "${CI_COMMIT_SHA}"
+    - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
+    - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
+    - go install github.com/swaggo/swag/cmd/swag@latest
+  script:
+    - cd "${CI_COMMIT_SHA}"
+    - git checkout $CI_COMMIT_REF_NAME
+    - sh generateSwagger.sh
+    - git status --porcelain
+    - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
+  only:
+    changes:
+      - ${CONTROLLER_PATH}/**/*
+    refs:
+      - master
+      - main
+
+build:
+  image: golang:1.18.10
+  stage: build
+  script:
+    - rm -rf .run
+    - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o main ${MAIN_PATH}
+  artifacts:
+    paths:
+      - main
+  only:
+    - master
+    - main
+  needs:
+    - job: test-flyway
+      optional: true
+    - job: swagger
+      optional: true
+
+.deploy:
+  image: mmacuka/base-image:latest
+  extends: .setup-ssh
+  script: |
+    scp ./main "root@${HOST}:/app/$SERVICE_NAME"
+    scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+  only:
+    - master
+    - main
+  needs:
+    - stop-service
