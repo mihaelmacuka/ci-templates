@@ -1,0 +1,42 @@
+include:
+  - common-template.yml
+
+variables:
+  FLYWAY_LOCATION: flyway
+
+.test-flyway:
+  script:
+    - cd ${FLYWAY_LOCATION} || exit 1
+    - files=($(ls | cut -d_ -f 1))
+    - uniq_files=($(ls | cut -d_ -f 1 | uniq))
+    - test ${#files[@]} -ne ${#uniq_files[@]} && echo "Check flyway versions" && exit 1
+    - exit 0
+  only:
+    changes:
+      - ${FLYWAY_LOCATION}/**/*
+
+.copy-flyway:
+  extends: .setup-ssh
+  script:
+    - test "$HOST" || echo "Host is empty" && exit 1
+    - test "$FLYWAY_DESTINATION" || echo "Flyway destination is empty" && exit 1
+    - test "$FLYWAY_LOCATION" || echo "Flyway location is empty" && exit 1
+    - |
+      files=$(ls "${FLYWAY_LOCATION}")
+      echo "$files"
+      while read -r scriptName; do
+        scp ./${FLYWAY_LOCATION}/$scriptName "root@${HOST}:/app/flyway-9.3.0/sql/$scriptName"
+      done <<<"$files"
+  only:
+    changes:
+      - ${FLYWAY_LOCATION}/**/*
+
+.run-flyway:
+  extends: .setup-ssh
+  script:
+    - ssh "root@${HOST}" "flyway migrate"
+  only:
+    refs:
+      - master
+    changes:
+      - ${FLYWAY_LOCATION}/**/*
