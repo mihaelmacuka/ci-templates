@@ -1,0 +1,17 @@
+stop-service:
+  stage: stop
+  extends: .setup-ssh
+  script:
+    - ssh "root@${HOST}" "sudo service ${SERVICE_NAME}-service stop"
+  only:
+    - master
+    - main
+
+start-service:
+  stage: start
+  extends: .setup-ssh
+  script:
+    - ssh "root@${HOST}" "sudo service ${SERVICE_NAME}-service start"
+  only:
+    - master
+    - main

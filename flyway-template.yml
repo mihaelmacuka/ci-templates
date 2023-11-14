@@ -18,9 +18,9 @@ variables:
 .copy-flyway:
   extends: .setup-ssh
   script:
-    - test "$HOST" || echo "Host is empty" && exit 1
-    - test "$FLYWAY_DESTINATION" || echo "Flyway destination is empty" && exit 1
-    - test "$FLYWAY_LOCATION" || echo "Flyway location is empty" && exit 1
+    - test "$HOST" && echo "Host is empty" && exit 1
+    - test "$FLYWAY_DESTINATION" && echo "Flyway destination is empty" && exit 1
+    - test "$FLYWAY_LOCATION" && echo "Flyway location is empty" && exit 1
     - |
       files=$(ls "${FLYWAY_LOCATION}")
       echo "$files"
@@ -38,5 +38,6 @@ variables:
   only:
     refs:
       - master
+      - main
     changes:
       - ${FLYWAY_LOCATION}/**/*
