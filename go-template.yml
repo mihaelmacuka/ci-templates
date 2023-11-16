@@ -12,7 +12,7 @@ swagger:
     entrypoint: [ "" ]
   before_script:
     - apk update && apk add git
-    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@gitlab.com/personal-application1/${REPO_URL:-${SERVICE_NAME}-app}.git" "${CI_COMMIT_SHA}"
+    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@${REPO_URL:-gitlab.com/personal-application1/${SERVICE_NAME}-app}.git" "${CI_COMMIT_SHA}"
     - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
     - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
     - go install github.com/swaggo/swag/cmd/swag@latest
