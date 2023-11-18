@@ -3,32 +3,32 @@ include:
 
 variables:
   FLYWAY_LOCATION: flyway
+  FLYWAY_DESTINATION_FOLDER: flyway
 
 .test-flyway:
   image: buildo/alpine-ssh
   script:
-    - cd ${FLYWAY_LOCATION} || exit 1
+    - cd flyway || exit 1
     - files=($(ls | cut -d_ -f 1))
     - uniq_files=($(ls | cut -d_ -f 1 | uniq))
     - test ${#files[@]} -ne ${#uniq_files[@]} && echo "Check flyway versions" && exit 1
     - exit 0
   only:
     changes:
-      - ${FLYWAY_LOCATION}/**/*
+      - flyway/**/*
 
 .copy-flyway:
   image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
-    - |
-      files=$(ls "${FLYWAY_LOCATION}")
-      echo "$files"
-      while read -r scriptName; do
-        scp ./${FLYWAY_LOCATION}/$scriptName "root@${HOST}:$FLYWAY_DESTINATION/$scriptName"
+    - files=$(ls "flyway")
+    - echo "$files"
+    - while read -r scriptName; do
+        scp ./flyway/$scriptName "root@${HOST}:/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}/${scriptName}"
       done <<<"$files"
   only:
     changes:
-      - ${FLYWAY_LOCATION}/**/*
+      - flyway/**/*
     refs:
       - main
       - master
@@ -37,10 +37,10 @@ variables:
   image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
-    - ssh "root@${HOST}" "flyway migrate"
+    - ssh "root@${HOST}" "flyway migrate -schemas=${SERVICE_NAME} -locations=filesystem:${FLYWAY_DESTINATION_FOLDER}"
   only:
     refs:
       - master
       - main
     changes:
-      - ${FLYWAY_LOCATION}/**/*
+      - flyway/**/*
