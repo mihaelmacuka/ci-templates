@@ -58,3 +58,6 @@ build:
     - main
   needs:
     - stop-service
+    - build
+  dependencies:
+    - build
