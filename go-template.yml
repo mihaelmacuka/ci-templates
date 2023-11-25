@@ -1,3 +1,7 @@
+include:
+  - project: 'personal-application1/gitlab-templates'
+    file: common-template.yml
+
 variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
   GITLAB_USERNAME: mihael97
@@ -35,9 +39,20 @@ build:
   script:
     - rm -rf .run
     - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o main ${MAIN_PATH}
+    - |
+      if [[ -d "cmd" ]]; then
+        cd cmd
+        files=`ls | sed -e 's/\.go$//'`
+        echo 'Files: $files'
+        while read -r name; do
+          echo "Name: ${name}"
+          env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o ${name} "${name}.go"
+        done <<<"$files" 
+      fi
   artifacts:
     paths:
       - main
+      - cmd/**
   only:
     - master
     - main
@@ -47,12 +62,23 @@ build:
     - job: swagger
       optional: true
 
-.deploy:
+deploy:
   image: mmacuka/base-image:latest
+  stage: deploy
   extends: .setup-ssh
-  script: |
-    scp ./main "root@${HOST}:/app/$SERVICE_NAME"
-    scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+  script:
+    - |
+      if [[ -d "cmd" ]]; then
+        cd cmd
+        files=`ls | sed -e 's/\.go$//'`
+        echo 'Files: ${files}'
+        while read -r name; do
+          scp "./${name}" "root@${HOST}:/app/$SERVICE_NAME/cmd/"
+        done <<<"$files"
+        cd -
+      fi
+    - scp ./main "root@${HOST}:/app/$SERVICE_NAME"
+    - scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
   only:
     - master
     - main
