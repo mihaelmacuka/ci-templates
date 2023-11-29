@@ -23,8 +23,9 @@ variables:
   script:
     - files=$(ls "flyway")
     - echo "$files"
-    - while read -r scriptName; do
-        scp ./flyway/$scriptName "root@${HOST}:/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}/${scriptName}"
+    - |
+      while read -r scriptName; do
+        scp ./flyway/$scriptName "root@${HOST}:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}/${scriptName}"
       done <<<"$files"
   only:
     changes:
@@ -37,7 +38,7 @@ variables:
   image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
-    - ssh "root@${HOST}" "flyway migrate -schemas=${SERVICE_NAME} -locations=filesystem:${FLYWAY_DESTINATION_FOLDER}"
+    - ssh "root@${HOST}" "flyway migrate -schemas=${DATABASE_SCHEMA:-${SERVICE_NAME}} -locations=filesystem:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}"
   only:
     refs:
       - master
