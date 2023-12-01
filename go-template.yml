@@ -33,6 +33,13 @@ swagger:
       - master
       - main
 
+.test:
+  image: golang:1.18.10
+  script:
+    - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
+  variables:
+    TEST_PATH: "./src/test"
+
 build:
   image: golang:1.18.10
   stage: build
@@ -58,6 +65,8 @@ build:
     - main
   needs:
     - job: test-flyway
+      optional: true
+    - job: test
       optional: true
     - job: swagger
       optional: true
