@@ -1,0 +1,39 @@
+include:
+  - common-template.yml
+
+variables:
+  MAVEN_PROFILES: native
+  MAVEN_COMMAND: clean install
+
+build:
+  image:
+    entrypoint:
+      - ""
+    name: ghcr.io/graalvm/native-image-community:17
+  stage: build
+  script:
+    - export GRAALVM_HOME=${JAVA_HOME}
+    - ./mvnw -P ${MAVEN_PROFILES} ${MAVEN_COMMAND}
+  artifacts:
+    paths:
+      - target/${ARTIFACT_NAME:-${SERVICE_NAME}}
+  variables:
+    SENTRY_URL: ""
+  only:
+    - master
+    - main
+
+deploy:
+  image: mmacuka/base-image:latest
+  stage: deploy
+  extends: .setup-ssh
+  script:
+    - scp "target/${ARTIFACT_NAME:-${SERVICE_NAME}}" "root@${HOST}:/app/${SERVICE_NAME}"
+    - scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+  dependencies:
+    - build
+  needs:
+    - build
+  only:
+    - master
+    - main
