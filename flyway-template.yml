@@ -8,7 +8,7 @@ variables:
 .test-flyway:
   image: buildo/alpine-ssh
   script:
-    - cd flyway || exit 1
+    - cd ${FLYWAY_LOCATION} || exit 1
     - files=($(ls | cut -d_ -f 1))
     - uniq_files=($(ls | cut -d_ -f 1 | uniq))
     - test ${#files[@]} -ne ${#uniq_files[@]} && echo "Check flyway versions" && exit 1
@@ -21,7 +21,7 @@ variables:
   image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
-    - files=$(ls "flyway")
+    - files=$(ls "${FLYWAY_LOCATION}")
     - echo "$files"
     - |
       while read -r scriptName; do
