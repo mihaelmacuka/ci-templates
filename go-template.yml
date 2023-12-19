@@ -12,7 +12,7 @@ variables:
 swagger:
   stage: swagger
   image:
-    name: golang:1.18-alpine
+    name: golang:1.21-alpine
     entrypoint: [ "" ]
   before_script:
     - apk update && apk add git
@@ -34,14 +34,14 @@ swagger:
       - main
 
 .test:
-  image: golang:1.18.10
+  image: golang:1.21.10
   script:
     - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
   variables:
     TEST_PATH: "./src/test"
 
 build:
-  image: golang:1.18.10
+  image: golang:1.21.10
   stage: build
   script:
     - rm -rf .run
