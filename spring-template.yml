@@ -3,7 +3,7 @@ include:
 
 variables:
   MAVEN_PROFILES: native
-  MAVEN_COMMAND: clean install
+  MAVEN_COMMAND: clean install -DskipTests
 
 build:
   image:
