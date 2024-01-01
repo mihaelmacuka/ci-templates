@@ -34,14 +34,14 @@ swagger:
       - main
 
 .test:
-  image: golang:1.21.10
+  image: golang:1.21
   script:
     - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
   variables:
     TEST_PATH: "./src/test"
 
 build:
-  image: golang:1.21.10
+  image: golang:1.21
   stage: build
   script:
     - rm -rf .run
