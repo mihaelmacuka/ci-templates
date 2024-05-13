@@ -37,6 +37,6 @@ deploy:
     - scp -r ./build/* "root@${HOST}:/app/${SERVICE_NAME}"
   dependencies:
     - build
-  only:
-    - master
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
