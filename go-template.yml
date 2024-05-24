@@ -5,9 +5,12 @@ include:
 variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
   GITLAB_USERNAME: mihael97
-  CONTROLLER_PATH: src/controller
-  MAIN_PATH: "./src/main.go"
+  CONTROLLER_PATH: internal/controller
+  MAIN_PATH: "./cmd/main.go"
+  MAIN_OUTPUT_PATH: "./cmd/main"
   RUN_SWAGGER: "true"
+  COPY_SCRIPT: "false"
+  CMD_UTIL_PATH: cmd/util
 
 image: golang:1.22
 
@@ -23,17 +26,13 @@ swagger:
   script:
     - cd "${CI_COMMIT_SHA}"
     - git checkout $CI_COMMIT_REF_NAME
-    - sh generateSwagger.sh
+    - swag init --parseDependency --parseInternal -d cmd/
     - git status --porcelain
     - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
-  only:
-    changes:
-      - ${CONTROLLER_PATH}/**/*
-    refs:
-      - master
-      - main
   rules:
-    - if: $RUN_SWAGGER == "true"
+    - if: $RUN_SWAGGER == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - ${CONTROLLER_PATH}/**/*
       when: always
     - when: never
 
@@ -41,18 +40,18 @@ swagger:
   script:
     - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
   variables:
-    TEST_PATH: "./src/test"
+    TEST_PATH: "./internal/test"
 
 build:
   stage: build
   script:
     - rm -rf .run
-    - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o main ${MAIN_PATH}
+    - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o "$MAIN_OUTPUT_PATH" ${MAIN_PATH}
     - |
-      if [[ -d "cmd" ]]; then
-        cd cmd
+      if [[ -d "$CMD_UTIL_PATH" ]]; then
+        cd "$CMD_UTIL_PATH"
         files=`ls | sed -e 's/\.go$//'`
-        echo 'Files: $files'
+        echo "Files: $files"
         while read -r name; do
           echo "Name: ${name}"
           env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o ${name} "${name}.go"
@@ -60,11 +59,11 @@ build:
       fi
   artifacts:
     paths:
-      - main
       - cmd/**
-  only:
-    - master
-    - main
+  rules:
+    - if: $RUN_SWAGGER == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
   needs:
     - job: test-flyway
       optional: true
@@ -79,22 +78,16 @@ deploy:
   extends: .setup-ssh
   script:
     - |
-      if [[ -d "cmd" ]]; then
-        cd cmd
-        files=`ls | sed -e 's/\.go$//'`
-        echo 'Files: ${files}'
-        while read -r name; do
-          scp "./${name}" "root@${HOST}:/app/$SERVICE_NAME/cmd/"
-        done <<<"$files"
-        cd -
+      if [ -f /$SERVICE_NAME/run.sh  ]; then
+        scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
       fi
-    - scp ./main "root@${HOST}:/app/$SERVICE_NAME"
-    - scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
-  only:
-    - master
-    - main
+    - scp "$MAIN_OUTPUT_PATH" "root@${HOST}:/app/$SERVICE_NAME"
   needs:
     - stop-service
     - build
   dependencies:
     - build
+  rules:
+    - if: $RUN_SWAGGER == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
