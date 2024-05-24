@@ -1,0 +1,86 @@
+include:
+  - project: 'personal-application1/gitlab-templates'
+    file: common-template.yml
+
+variables:
+  SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
+  GITLAB_USERNAME: mihael97
+  CONTROLLER_PATH: src/controller
+  MAIN_PATH: "./cmd/main.go"
+  RUN_SWAGGER: "true"
+  COPY_SCRIPT: "false"
+
+image: golang:1.22
+
+
+swagger:
+  stage: swagger
+  before_script:
+    - apk update && apk add git
+    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@${REPO_URL:-gitlab.com/personal-application1/${SERVICE_NAME}-app}.git" "${CI_COMMIT_SHA}"
+    - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
+    - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
+    - go install github.com/swaggo/swag/cmd/swag@latest
+  script:
+    - cd "${CI_COMMIT_SHA}"
+    - git checkout $CI_COMMIT_REF_NAME
+    - sh generateSwagger.sh
+    - git status --porcelain
+    - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
+  rules:
+    - if: $RUN_SWAGGER == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - ${CONTROLLER_PATH}/**/*
+      when: always
+    - when: never
+
+.test:
+  script:
+    - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
+  variables:
+    TEST_PATH: "./internal/test"
+
+build:
+  stage: build
+  script:
+    - rm -rf .run
+    - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o main ${MAIN_PATH}
+    - |
+      if [[ -d "cmd" ]]; then
+        cd cmd
+        files=`ls | sed -e 's/\.go$//'`
+        echo 'Files: $files'
+        while read -r name; do
+          echo "Name: ${name}"
+          env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o ${name} "${name}.go"
+        done <<<"$files" 
+      fi
+  artifacts:
+    paths:
+      - main
+      - cmd/**
+  only:
+    - master
+    - main
+  needs:
+    - job: test-flyway
+      optional: true
+    - job: test
+      optional: true
+    - job: swagger
+      optional: true
+
+deploy:
+  image: mmacuka/base-image:latest
+  stage: deploy
+  extends: .setup-ssh
+  script:
+    - scp ./cmd/main "root@${HOST}:/app/$SERVICE_NAME"
+  only:
+    - master
+    - main
+  needs:
+    - stop-service
+    - build
+  dependencies:
+    - build
