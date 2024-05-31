@@ -13,9 +13,12 @@ variables:
     - uniq_files=($(ls | cut -d_ -f 1 | uniq))
     - test ${#files[@]} -ne ${#uniq_files[@]} && echo "Check flyway versions" && exit 1
     - exit 0
-  only:
-    changes:
-      - flyway/**/*
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - flyway/**/*
+      when: always
+    - when: never
 
 .copy-flyway:
   image: buildo/alpine-ssh
@@ -27,21 +30,21 @@ variables:
       while read -r scriptName; do
         scp ./flyway/$scriptName "root@${HOST}:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}/${scriptName}"
       done <<<"$files"
-  only:
-    changes:
-      - flyway/**/*
-    refs:
-      - main
-      - master
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - flyway/**/*
+      when: always
+    - when: never
 
 .run-flyway:
   image: buildo/alpine-ssh
   extends: .setup-ssh
   script:
     - ssh "root@${HOST}" "flyway migrate -schemas=${DATABASE_SCHEMA:-${SERVICE_NAME}} -locations=filesystem:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}"
-  only:
-    refs:
-      - master
-      - main
-    changes:
-      - flyway/**/*
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - flyway/**/*
+      when: always
+    - when: never

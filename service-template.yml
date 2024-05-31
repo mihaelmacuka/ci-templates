@@ -3,15 +3,17 @@ stop-service:
   extends: .setup-ssh
   script:
     - ssh "root@${HOST}" "sudo service ${SERVICE:-${SERVICE_NAME}-service} stop"
-  only:
-    - master
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+    - when: never
 
 start-service:
   stage: start
   extends: .setup-ssh
   script:
     - ssh "root@${HOST}" "sudo service ${SERVICE:-${SERVICE_NAME}-service} start"
-  only:
-    - master
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never

@@ -4,12 +4,13 @@ include:
 variables:
   MAVEN_PROFILES: native
   MAVEN_COMMAND: clean install -DskipTests
+  JAVA_VERSION: "21"
 
 build:
   image:
     entrypoint:
       - ""
-    name: ghcr.io/graalvm/native-image-community:21
+    name: ghcr.io/graalvm/native-image-community:${JAVA_VERSION}
   stage: build
   script:
     - export GRAALVM_HOME=${JAVA_HOME}
