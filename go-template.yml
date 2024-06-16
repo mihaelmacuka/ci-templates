@@ -40,7 +40,7 @@ swagger:
   script:
     - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
   variables:
-    TEST_PATH: "./internal/test"
+    TEST_PATH: "./internal/test/..."
 
 build:
   stage: build
