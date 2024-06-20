@@ -6,8 +6,6 @@ variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
   GITLAB_USERNAME: mihael97
   CONTROLLER_PATH: internal/controller
-  MAIN_PATH: "./cmd/main.go"
-  MAIN_OUTPUT_PATH: "./cmd/main"
   RUN_SWAGGER: "true"
   COPY_SCRIPT: "false"
   CMD_UTIL_PATH: cmd/util
@@ -46,7 +44,14 @@ build:
   stage: build
   script:
     - rm -rf .run
-    - env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o "$MAIN_OUTPUT_PATH" ${MAIN_PATH}
+    - |
+      cd cmd
+      for element in $(find . -type f | sed 's/.*\/\(.*\)\.go/\1/g')
+      do
+        echo "Building: $element"
+        env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o "$SERVICE_NAME-$element" "$element.go"
+      done
+      cd -
     - |
       if [[ -d "$CMD_UTIL_PATH" ]]; then
         cd "$CMD_UTIL_PATH"
@@ -81,7 +86,13 @@ deploy:
       if [ -f /$SERVICE_NAME/run.sh  ]; then
         scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
       fi
-    - scp "$MAIN_OUTPUT_PATH" "root@${HOST}:/app/$SERVICE_NAME"
+    - |
+      cd cmd
+      for element in $(find . -type f -executable | sed -e 's/.*\/\(.*\)/\1/g')
+      do
+        scp "$element" "root@${HOST}:/app/$SERVICE_NAME"
+      done
+      cd -
   needs:
     - stop-service
     - build
