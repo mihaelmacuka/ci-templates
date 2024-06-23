@@ -1,5 +1,6 @@
 include:
-  - /common-template.yml
+  - project: 'personal-application1/gitlab-templates'
+    file: common-template.yml
 
 variables:
   SERVICE_NAME: ""
@@ -31,17 +32,7 @@ build:
     - when: never
 
 deploy:
-  stage: deploy
-  extends: .setup-ssh
+  extends: .deploy
   script:
     - ssh "root@${HOST}" "rm -rf /app/${SERVICE_NAME} && mkdir /app/${SERVICE_NAME}"
     - scp -r ./build/* "root@${HOST}:/app/${SERVICE_NAME}"
-  dependencies:
-    - build
-  needs:
-    - stop-service
-    - build
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: always
-    - when: never

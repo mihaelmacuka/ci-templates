@@ -7,3 +7,19 @@
     - chmod 700 ~/.ssh
     - ssh-keyscan $HOST >> ~/.ssh/known_hosts
     - chmod 644 ~/.ssh/known_hosts
+
+.deploy:
+  stage: deploy
+  image: mmacuka/base-image:latest
+  extends: .setup-ssh
+  dependencies:
+    - build
+  needs:
+    - stop-service
+    - build
+    - job: run-flyway
+      optional: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never

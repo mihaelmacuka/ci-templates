@@ -20,21 +20,15 @@ build:
       - target/${ARTIFACT_NAME:-${SERVICE_NAME}}
   variables:
     SENTRY_URL: ""
-  only:
-    - master
-    - main
+  needs:
+    - stop-service
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
 
 deploy:
-  image: mmacuka/base-image:latest
-  stage: deploy
-  extends: .setup-ssh
+  extends: .deploy
   script:
     - scp "target/${ARTIFACT_NAME:-${SERVICE_NAME}}" "root@${HOST}:/app/${SERVICE_NAME}"
     - scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
-  dependencies:
-    - build
-  needs:
-    - build
-  only:
-    - master
-    - main

@@ -30,6 +30,8 @@ variables:
       while read -r scriptName; do
         scp ./flyway/$scriptName "root@${HOST}:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}/${scriptName}"
       done <<<"$files"
+  needs:
+    - test-flyway
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
@@ -42,6 +44,9 @@ variables:
   extends: .setup-ssh
   script:
     - ssh "root@${HOST}" "flyway migrate -schemas=${DATABASE_SCHEMA:-${SERVICE_NAME}} -locations=filesystem:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}"
+  needs:
+    - copy-flyway
+    - stop-service
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:

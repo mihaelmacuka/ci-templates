@@ -9,6 +9,8 @@ variables:
   RUN_SWAGGER: "true"
   COPY_SCRIPT: "false"
   CMD_UTIL_PATH: cmd/util
+  SKIP_TEST: "false"
+  MAIN_CLASS: main.go
 
 image: golang:1.22
 
@@ -17,14 +19,14 @@ swagger:
   stage: swagger
   before_script:
     - apk update && apk add git
-    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@${REPO_URL:-gitlab.com/personal-application1/${SERVICE_NAME}-app}.git" "${CI_COMMIT_SHA}"
+    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" "${CI_COMMIT_SHA}"
     - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
     - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
     - go install github.com/swaggo/swag/cmd/swag@latest
   script:
     - cd "${CI_COMMIT_SHA}"
     - git checkout $CI_COMMIT_REF_NAME
-    - swag init --parseDependency --parseInternal -d cmd/
+    - swag init --parseDependency --parseInternal -d cmd/ -g ${MAIN_CLASS}
     - git status --porcelain
     - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
   rules:
@@ -34,11 +36,16 @@ swagger:
       when: always
     - when: never
 
-.test:
+test:
+  stage: test
   script:
     - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
   variables:
     TEST_PATH: "./internal/test/..."
+  rules:
+    - if: $SKIP_TEST == "false"
+      when: always
+    - when: never
 
 build:
   stage: build
@@ -46,7 +53,7 @@ build:
     - rm -rf .run
     - |
       cd cmd
-      for element in $(find . -type f | sed 's/.*\/\(.*\)\.go/\1/g')
+      for element in $(find . -maxdepth 1 -type f | sed 's/.*\/\(.*\)\.go/\1/g')
       do
         echo "Building: $element"
         env CGO_ENABLED=0 GOOS="linux" GOARCH="amd64" go build -o "$SERVICE_NAME-$element" "$element.go"
@@ -70,17 +77,13 @@ build:
       when: always
     - when: never
   needs:
-    - job: test-flyway
-      optional: true
     - job: test
       optional: true
     - job: swagger
       optional: true
 
 deploy:
-  image: mmacuka/base-image:latest
-  stage: deploy
-  extends: .setup-ssh
+  extends: .deploy
   script:
     - |
       if [ -f /$SERVICE_NAME/run.sh  ]; then
@@ -88,17 +91,16 @@ deploy:
       fi
     - |
       cd cmd
-      for element in $(find . -type f -executable | sed -e 's/.*\/\(.*\)/\1/g')
+      for element in $(find . -maxdepth 1 -type f -executable | sed -e 's/.*\/\(.*\)/\1/g')
       do
         scp "$element" "root@${HOST}:/app/$SERVICE_NAME"
       done
       cd -
-  needs:
-    - stop-service
-    - build
-  dependencies:
-    - build
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: always
-    - when: never
+      if [[ -d "$CMD_UTIL_PATH" ]]; then
+        cd "$CMD_UTIL_PATH"
+        for name in $(find . -maxdepth 1 -type f -executable | sed -e 's/.*\/\(.*\)/\1/g')
+        do
+          echo "Name: ${name}"
+          scp "$element" "root@${HOST}:/app/$SERVICE_NAME/$name"
+        done
+      fi
