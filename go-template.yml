@@ -4,10 +4,11 @@ include:
 
 variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
+  SWAGGER_ENV_PREFIX: SWAGGER
+  SWAGGER_GENERATED_PATH: internal/external
+  SWAGGER_RUN: "true"
   GITLAB_USERNAME: mihael97
   CONTROLLER_PATH: internal/controller
-  RUN_SWAGGER: "true"
-  COPY_SCRIPT: "false"
   CMD_UTIL_PATH: cmd/util
   SKIP_TEST: "false"
   MAIN_CLASS: main.go
@@ -60,7 +61,7 @@ swagger:
     - git status --porcelain
     - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
   rules:
-    - if: $RUN_SWAGGER == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $SWAGGER_RUN == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
         - ${CONTROLLER_PATH}/**/*
       when: always
@@ -77,6 +78,25 @@ test:
       when: always
     - when: never
 
+generate-models:
+  stage: build
+  script:
+    - echo "Generating models"
+    - variables=$(env | sort | grep "$SWAGGER_ENV_PREFIX")
+    - |
+    while read variable
+    do
+        key=$(echo "$variable" | cut -d= -f1 | sed "s/${SWAGGER_ENV_PREFIX}_//g")
+        value=$(echo "$variable" | cut -d= -f2)
+        [[ -z "$value" ]] && continue
+        echo "Generating: $key - $value"
+        swagger generate client -f "$value" --skip-validation --client-package "${SWAGGER_GENERATED_PATH}/${key}/client" --model-package "${SWAGGER_GENERATED_PATH}/${key}/model" -A "$key"
+    done <<< "$variables"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
+
 build:
   extends: .go-build
   before_script:
@@ -85,6 +105,8 @@ build:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
     - when: never
+  needs:
+    - generate-models
 
 build-util:
   extends: .go-build
