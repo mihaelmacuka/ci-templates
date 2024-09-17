@@ -4,7 +4,7 @@ include:
 
 variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"
-  SWAGGER_ENV_PREFIX: SWAGGER
+  SWAGGER_ENV_PREFIX: SWAGGER_MODEL
   SWAGGER_GENERATED_PATH: internal/external
   SWAGGER_RUN: "true"
   GITLAB_USERNAME: mihael97
@@ -29,11 +29,11 @@ image: golang:1.22
     paths:
       - cmd/**
   needs:
-  - job: test
-    optional: true
-  - job: swagger
-    optional: true
-    
+    - job: test
+      optional: true
+    - job: swagger
+      optional: true
+
 .deploy:
   stage: deploy
   script:
@@ -57,9 +57,13 @@ swagger:
   script:
     - cd "${CI_COMMIT_SHA}"
     - git checkout $CI_COMMIT_REF_NAME
-    - swag init --parseDependency --parseInternal -d cmd/ -g ${MAIN_CLASS}
+    - swag init --parseDependency -g ./cmd/${MAIN_CLASS} -o docs
     - git status --porcelain
     - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
+    - go mod tidy
+  artifacts:
+    paths:
+      - docs/**/*
   rules:
     - if: $SWAGGER_RUN == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
@@ -70,7 +74,12 @@ swagger:
 test:
   stage: test
   script:
-    - CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
+    - |
+      if [[ -d "${TEST_PATH}" ]]; then
+        if [[ "$(find $TEST_PATH -mindepth 1 -maxdepth 1)" ]]; then
+          CGO_ENABLED=0 && GOOS="linux" && GOARCH="amd64" && go test "${TEST_PATH}"
+        fi
+      fi
   variables:
     TEST_PATH: "./internal/test/..."
   rules:
@@ -80,22 +89,29 @@ test:
 
 generate-models:
   stage: build
+  before_script:
+    - go install github.com/go-swagger/go-swagger/cmd/swagger@latest
   script:
-    - echo "Generating models"
-    - variables=$(env | sort | grep "$SWAGGER_ENV_PREFIX")
+    - prefix=${SWAGGER_ENV_PREFIX}
+    - unset SWAGGER_ENV_PREFIX
+    - variables=$(env | sort | grep "${prefix}")
     - |
-    while read variable
-    do
-        key=$(echo "$variable" | cut -d= -f1 | sed "s/${SWAGGER_ENV_PREFIX}_//g")
-        value=$(echo "$variable" | cut -d= -f2)
-        [[ -z "$value" ]] && continue
-        echo "Generating: $key - $value"
-        swagger generate client -f "$value" --skip-validation --client-package "${SWAGGER_GENERATED_PATH}/${key}/client" --model-package "${SWAGGER_GENERATED_PATH}/${key}/model" -A "$key"
-    done <<< "$variables"
+      while read variable
+      do
+          key=$(echo "$variable" | cut -d= -f1 | sed "s/${prefix}_//g" | tr '[:upper:]' '[:lower:]')
+          value=$(echo "$variable" | cut -d= -f2)
+          [[ -z "$value" ]] && continue
+          echo "Generating: $key - $value"
+          curl -O -k "$value"
+          swagger generate client -f "doc.json" --skip-validation --client-package "${SWAGGER_GENERATED_PATH}/${key}/client" --model-package "${SWAGGER_GENERATED_PATH}/${key}/model" -A "$key"
+      done <<< "$variables"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
     - when: never
+  artifacts:
+    paths:
+      - ${SWAGGER_GENERATED_PATH}/**/*
 
 build:
   extends: .go-build
@@ -106,6 +122,11 @@ build:
       when: always
     - when: never
   needs:
+    - generate-models
+    - job: swagger
+      optional: true
+  dependencies:
+    - swagger
     - generate-models
 
 build-util:
@@ -127,9 +148,8 @@ deploy:
       fi
     - cd "cmd"
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CMD_UTIL_PATH != ""
-      changes:
-        - ${CMD_UTIL_PATH}/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
     - when: never
 
 deploy-util:
