@@ -32,6 +32,7 @@ variables:
       done <<<"$files"
   needs:
     - test-flyway
+    - stop-service
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
