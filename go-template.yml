@@ -142,6 +142,11 @@ build:
 build-util:
   extends: .go-build
   before_script:
+    - |
+      if [[ -d "${CMD_UTIL_PATH}" ]]; then
+        echo "Util path not found"
+        exit 0
+      fi
     - cd "$CMD_UTIL_PATH"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CMD_UTIL_PATH != ""
