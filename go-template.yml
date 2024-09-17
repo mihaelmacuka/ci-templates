@@ -34,8 +34,8 @@ image: golang:1.22
     - job: swagger
       optional: true
 
-.deploy:
-  extends: .ssh-setup
+.go-deploy:
+  extends: .setup-ssh
   stage: deploy
   script:
     - |
@@ -139,7 +139,7 @@ build-util:
     - when: never
 
 deploy:
-  extends: .deploy
+  extends: .go-deploy
   before_script:
     - |
       if [ -f /$SERVICE_NAME/run.sh  ]; then
@@ -152,7 +152,7 @@ deploy:
     - when: never
 
 deploy-util:
-  extends: .deploy
+  extends: .go-deploy
   before_script:
     - cd "$CMD_UTIL_PATH"
   rules:
