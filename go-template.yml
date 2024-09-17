@@ -12,6 +12,7 @@ variables:
   CMD_UTIL_PATH: cmd/util
   SKIP_TEST: "false"
   MAIN_CLASS: main.go
+  SKIP_MODEL: "false"
 
 image: golang:1.22
 
@@ -97,6 +98,10 @@ generate-models:
   before_script:
     - go install github.com/go-swagger/go-swagger/cmd/swagger@latest
   script:
+    - |
+      if [[ "${SKIP_MODEL}" == "true" ]]; then
+        echo "No model" && exit 0
+      fi;
     - prefix=${SWAGGER_ENV_PREFIX}
     - unset SWAGGER_ENV_PREFIX
     - variables=$(env | sort | grep "${prefix}")
