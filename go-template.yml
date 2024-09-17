@@ -39,13 +39,19 @@ image: golang:1.22
   stage: deploy
   script:
     - |
+      if [ -f /$SERVICE_NAME/run.sh  ]; then
+        scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+      fi
+    - cd "${SOURCE_PATH}"
+    - |
       for element in $(find . -maxdepth 1 -type f -executable | sed -e 's/.*\/\(.*\)/\1/g')
       do
         echo "Copy: ${element}"
         scp "$element" "root@${HOST}:/app/$SERVICE_NAME"
       done
     - cd -
-
+  variables:
+    SOURCE_PATH: "cmd"
 
 swagger:
   stage: swagger
@@ -140,12 +146,6 @@ build-util:
 
 deploy:
   extends: .go-deploy
-  before_script:
-    - |
-      if [ -f /$SERVICE_NAME/run.sh  ]; then
-        scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
-      fi
-    - cd "cmd"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
@@ -153,10 +153,10 @@ deploy:
 
 deploy-util:
   extends: .go-deploy
-  before_script:
-    - cd "$CMD_UTIL_PATH"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CMD_UTIL_PATH != ""
       changes:
         - ${CMD_UTIL_PATH}/**/*
     - when: never
+  variables:
+    SOURCE_PATH: "${CMD_UTIL_PATH}"
