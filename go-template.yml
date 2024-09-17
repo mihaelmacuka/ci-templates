@@ -105,7 +105,7 @@ generate-models:
           swagger generate client -f "doc.json" --skip-validation --client-package "${SWAGGER_GENERATED_PATH}/${key}/client" --model-package "${SWAGGER_GENERATED_PATH}/${key}/model" -A "$key"
       done <<< "$variables"
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && "${SKIP_MODEL}" != "true"
       when: always
     - when: never
   artifacts:
