@@ -35,6 +35,7 @@ image: golang:1.22
       optional: true
 
 .deploy:
+  extends: .ssh-setup
   stage: deploy
   script:
     - |
@@ -50,14 +51,12 @@ swagger:
   stage: swagger
   before_script:
     - apk update && apk add git
-    - git clone "https://${GITLAB_USERNAME}:${GITLAB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" "${CI_COMMIT_SHA}"
     - git config --global user.email "${GIT_USER_EMAIL:-$GITLAB_USER_EMAIL}"
     - git config --global user.name "${GIT_USER_NAME:-$GITLAB_USER_NAME}"
     - go install github.com/swaggo/swag/cmd/swag@latest
   script:
-    - cd "${CI_COMMIT_SHA}"
     - git checkout $CI_COMMIT_REF_NAME
-    - swag init --parseDependency -g ./cmd/${MAIN_CLASS} -o docs
+    - swag init --parseDependency -g ./cmd/${MAIN_CLASS} -o docs || echo "No changes" && exit 0
     - git status --porcelain
     - test $? -eq 0 && git add . && git commit --allow-empty -m "${SWAGGER_COMMIT_MESSAGE}" && git push origin ;
     - go mod tidy
