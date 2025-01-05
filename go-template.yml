@@ -14,7 +14,7 @@ variables:
   MAIN_CLASS: main.go
   SKIP_MODEL: "false"
 
-image: golang:1.22
+image: golang:1.23
 
 .go-build:
   stage: build
