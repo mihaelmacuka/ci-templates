@@ -31,4 +31,7 @@ deploy:
   extends: .deploy
   script:
     - scp "target/${ARTIFACT_NAME:-${SERVICE_NAME}}" "root@${HOST}:/app/${SERVICE_NAME}"
-    - scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+    - |
+      if [[ -f /$SERVICE_NAME/run.sh ]]; then
+        scp /$SERVICE_NAME/run.sh "root@${HOST}:/app/$SERVICE_NAME/run.sh"
+      fi
