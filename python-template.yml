@@ -1,0 +1,52 @@
+include:
+  - common-template.yml
+
+variables:
+  PACKAGE_FOLDER: app
+
+.generate-model:
+  image: mmacuka/base-image:latest
+  stage: copy
+  before_script:
+    - npm install -g swagger2openapi
+    - pip install openapi-python-client --break-system-packages
+  after_script:
+    - rm -rf doc.json
+    - rm -rf doc.yaml
+  script:
+    - bash support/generateClients.sh
+  artifacts:
+    paths:
+      - ${PACKAGE_FOLDER}/**
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
+
+copy:
+  image: mmacuka/base-image:latest
+  stage: copy
+  extends: .setup-ssh
+  script: |
+    ssh "root@${HOST}" "rm -rf /app/${SERVICE_NAME}/${PACKAGE_FOLDER}"
+    scp -rp ${PACKAGE_FOLDER} "root@${HOST}:/app/${SERVICE_NAME}"
+    scp pyproject.toml "root@${HOST}:/app/${SERVICE_NAME}"
+    scp poetry.lock "root@${HOST}:/app/${SERVICE_NAME}"
+    scp /${SERVICE_NAME}/.env "root@${HOST}:/app/${SERVICE_NAME}/.env"
+  dependencies:
+    - generate-model
+  needs:
+    - generate-model
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
+
+install:
+  stage: install
+  extends: .setup-ssh
+  script: ssh "root@${HOST}" "cd /app/${SERVICE_NAME} && source .venv/bin/activate && poetry install"
+  only:
+    - main
+  needs:
+    - copy
