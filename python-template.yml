@@ -32,6 +32,7 @@ copy:
     scp -rp ${PACKAGE_FOLDER} "root@${HOST}:/app/${SERVICE_NAME}"
     scp pyproject.toml "root@${HOST}:/app/${SERVICE_NAME}"
     scp poetry.lock "root@${HOST}:/app/${SERVICE_NAME}"
+    scp README.md "root@${HOST}:/app/${SERVICE_NAME}"
     scp /${SERVICE_NAME}/.env "root@${HOST}:/app/${SERVICE_NAME}/.env"
   dependencies:
     - generate-model
