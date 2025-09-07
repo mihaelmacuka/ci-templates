@@ -28,6 +28,7 @@ copy:
   stage: copy
   extends: .setup-ssh
   script: |
+    ls -l ${PACKAGE_FOLDER}
     ssh "root@${HOST}" "rm -rf /app/${SERVICE_NAME}/${PACKAGE_FOLDER}"
     scp -rp ${PACKAGE_FOLDER} "root@${HOST}:/app/${SERVICE_NAME}"
     scp pyproject.toml "root@${HOST}:/app/${SERVICE_NAME}"
@@ -47,7 +48,9 @@ install:
   stage: install
   extends: .setup-ssh
   script: ssh "root@${HOST}" "cd /app/${SERVICE_NAME} && source .venv/bin/activate && poetry install"
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+    - when: never
   needs:
     - copy
