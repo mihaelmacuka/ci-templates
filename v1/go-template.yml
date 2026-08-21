@@ -1,6 +1,6 @@
 include:
   - project: 'personal-application1/gitlab-templates'
-    file: common-template.yml
+    file: v1/common-template.yml
 
 variables:
   SWAGGER_COMMIT_MESSAGE: "[ci skip] Swagger update"

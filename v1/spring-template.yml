@@ -1,5 +1,5 @@
 include:
-  - common-template.yml
+  - v1/common-template.yml
 
 variables:
   MAVEN_PROFILES: native

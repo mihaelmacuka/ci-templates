@@ -1,0 +1,35 @@
+include:
+  - project: 'personal-application1/gitlab-templates'
+    file: v1/common-template.yml
+
+variables:
+  SERVICE_NAME: ""
+
+build:
+  image: docker:24.0.5-cli
+  services:
+    - docker:24.0-dind
+  stage: build
+  before_script:
+    - rm -rf .env
+    - |
+      if [[ ! -z "${REACT_APP_UNLEASH_API}" ]]; then
+        echo "REACT_APP_UNLEASH_API=${REACT_APP_UNLEASH_API}" >> .env
+        echo "REACT_APP_UNLEASH_SECRET=${REACT_APP_UNLEASH_SECRET}" >> .env
+      fi
+      if [[ ! -z "${REACT_APP_SENTRY_API}" ]]; then
+        echo "REACT_APP_SENTRY_API=${REACT_APP_SENTRY_API}" >> .env
+      fi
+    - echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" registry.gitlab.com --password-stdin 
+  script:
+    - docker build $(for i in $(grep -vE '^#|^$' .env); do out+="--build-arg $i " ; done; echo $out;out="") -t registry.gitlab.com/personal-application1/${SERVICE_NAME}:latest .
+    - docker push registry.gitlab.com/personal-application1/${SERVICE_NAME}:latest
+  # rules:
+  #   - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  #     when: always
+  #   - when: never
+
+deploy:
+  extends: .deploy
+  script:
+    - ssh "root@${HOST}" "cd /app/${SERVICE_NAME} && docker compose restart ${SERVICE_NAME}"

@@ -1,5 +1,5 @@
 include:
-  - common-template.yml
+  - v1/common-template.yml
 
 variables:
   FLYWAY_LOCATION: flyway
@@ -32,7 +32,6 @@ variables:
       done <<<"$files"
   needs:
     - test-flyway
-    - stop-service
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
@@ -47,7 +46,6 @@ variables:
     - ssh "root@${HOST}" "flyway migrate -schemas=${DATABASE_SCHEMA:-${SERVICE_NAME}} -locations=filesystem:/app/${SERVICE_NAME}/${FLYWAY_DESTINATION_FOLDER}"
   needs:
     - copy-flyway
-    - stop-service
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:

@@ -1,0 +1,48 @@
+include:
+  - project: 'personal-application1/gitlab-templates'
+    file: v1/common-template.yml
+
+variables:
+  SERVICE_NAME: ""
+  PROJECT_NAME: ""
+  SKIP_DEPLOY: "false"
+
+.docker-build:
+  image: docker:24.0.5-cli
+  services:
+    - docker:24.0-dind
+  stage: build
+  before_script:
+    - touch .env
+  script:
+    - IMAGE_NAME="registry.gitlab.com/personal-application1/${PROJECT_NAME:-$SERVICE_NAME}"
+    - echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" registry.gitlab.com --password-stdin 
+    - echo "${DOCKER_PASSWORD}" | docker login -u "${DOCKER_USERNAME}" gitlab.com/personal-application1/dependency_proxy/containers --password-stdin 
+    - docker build -f ${DOCKER_FILE} $(for i in $(grep -vE '^#|^$' .env); do out+="--build-arg $i " ; done; echo $out;out="") -t ${IMAGE_NAME}:${TAG_PREFIX}latest .
+    - docker tag ${IMAGE_NAME}:${TAG_PREFIX}latest ${IMAGE_NAME}:${TAG_PREFIX}$CI_COMMIT_SHORT_SHA
+    - docker push ${IMAGE_NAME}:${TAG_PREFIX}latest
+    - docker push ${IMAGE_NAME}:${TAG_PREFIX}$CI_COMMIT_SHORT_SHA
+  variables:
+    DOCKER_FILE: Dockerfile
+    TAG_PREFIX: ""
+  needs:
+    - job: generate-models
+      optional: true
+    - job: swagger
+      optional: true
+
+deploy:
+  stage: deploy
+  extends: .setup-ssh
+  script:
+    - ssh "root@${HOST}" "cd /app/${PROJECT_NAME:-$SERVICE_NAME} && docker compose up -d"
+  dependencies:
+    - build
+  needs:
+    - build
+    - job: run-flyway
+      optional: true
+  rules:
+    - if: $SKIP_DEPLOY == "false" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_success
+    - when: never
