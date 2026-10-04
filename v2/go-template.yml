@@ -13,7 +13,7 @@ variables:
   SKIP_MODEL: "false"
   GO_SWAGGER_VERSION: v0.33.0
 
-image: golang:1.25.0
+image: golang:1.26.0
 
 swagger:
   stage: swagger
