@@ -1,0 +1,86 @@
+name: Build and Deploy
+
+on:
+    workflow_call:
+        inputs:
+            service_name:
+                description: 'Service name, used as the image name'
+                type: string
+                required: true
+            project_name:
+                description: 'Overrides the service name in the image name'
+                type: string
+                required: false
+                default: ''
+            docker_file:
+                description: 'Dockerfile path'
+                type: string
+                required: false
+                default: 'Dockerfile'
+            tag_prefix:
+                description: 'Tag prefix for the docker image'
+                type: string
+                required: false
+                default: ''
+            namespace:
+                description: 'Kubernetes namespace the service runs in'
+                type: string
+                required: false
+                default: 'personal-app'
+            skip_deploy:
+                description: 'Skip deployment step'
+                type: boolean
+                required: false
+                default: false
+
+jobs:
+    # Always on GitHub's machines: a build keeps the home server's disk so busy that the apps there stall.
+    build:
+        runs-on: ubuntu-latest
+        container:
+            image: docker:29-cli
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            - uses: actions/checkout@v3
+            - name: Build and push image
+              shell: sh
+              env:
+                DOCKER_FILE: ${{ inputs.docker_file }}
+                TAG_PREFIX: ${{ inputs.tag_prefix }}
+                PROJECT_NAME: ${{ inputs.project_name }}
+                SERVICE_NAME: ${{ inputs.service_name }}
+                GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                # GHCR only accepts lowercase names
+                IMAGE_NAME=$(echo "ghcr.io/${GITHUB_REPOSITORY_OWNER}/${PROJECT_NAME:-$SERVICE_NAME}" | tr '[:upper:]' '[:lower:]')
+                touch .env
+                echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+                BUILD_ARGS=$(sed -e '/^#/d' -e '/^$/d' -e 's/^/--build-arg /' .env)
+                docker build -f "${DOCKER_FILE}" ${BUILD_ARGS} -t "${IMAGE_NAME}:${TAG_PREFIX}latest" .
+                docker tag "${IMAGE_NAME}:${TAG_PREFIX}latest" "${IMAGE_NAME}:${TAG_PREFIX}${GITHUB_SHA}"
+                docker push "${IMAGE_NAME}:${TAG_PREFIX}latest"
+                docker push "${IMAGE_NAME}:${TAG_PREFIX}${GITHUB_SHA}"
+    # Restarts the service on k3s so it pulls the new image. Needs the in-cluster runner, whose service
+    # account may restart the service's Deployment; skipped on GitHub-hosted runners.
+    deploy:
+        needs: build
+        runs-on: ${{ vars.RUNNER_NAME || 'ubuntu-latest' }}
+        if: ${{ !inputs.skip_deploy && vars.RUNNER_NAME != '' && github.ref_name == github.event.repository.default_branch }}
+        permissions: {}
+        steps:
+            - name: Deploy
+              shell: sh
+              env:
+                KUBECTL_VERSION: v1.37.2
+                NAMESPACE: ${{ inputs.namespace }}
+                DEPLOYMENT: ${{ inputs.project_name || inputs.service_name }}
+              run: |
+                cd "${RUNNER_TEMP}"
+                URL="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+                curl -fsSLo kubectl "${URL}"
+                echo "$(curl -fsSL "${URL}.sha256")  kubectl" | sha256sum -c -
+                chmod +x kubectl
+                ./kubectl -n "${NAMESPACE}" rollout restart "deployment/${DEPLOYMENT}"
+                ./kubectl -n "${NAMESPACE}" rollout status "deployment/${DEPLOYMENT}" --timeout=5m
